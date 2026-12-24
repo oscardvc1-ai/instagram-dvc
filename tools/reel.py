@@ -106,3 +106,22 @@ def slideshow_reel(slides, out, kicker, title, secs=3.0, fade=0.6):
            "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
     subprocess.run(cmd, check=True)
     return out
+
+
+def video_reel(video, out, kicker, title, label, start=0.0, dur=None, speed=1.0, cy=0.5,
+               look="eq=contrast=1.06:saturation=1.15:brightness=0.02:gamma=1.04,colorbalance=rm=0.03:bm=-0.03,unsharp=5:5:0.5"):
+    """Reel de un solo vídeo vertical (paseo por un jardín) dentro del marco de marca.
+    speed < 1 ralentiza (0.8 = 25 % más lento, más suave). cy: altura del recorte 3:4 (0 arriba, 1 abajo)."""
+    tmp = tempfile.mkdtemp()
+    ww, wh = WIN[2] - WIN[0], WIN[3] - WIN[1]
+    _frame(kicker, title, label, b.GREEN).save(f"{tmp}/f.png")
+    trim = ["-ss", str(start)] + (["-t", str(dur)] if dur else [])
+    fc = (f"[0:v]crop='min(iw,ih*3/4)':'min(ih,iw*4/3)':(iw-ow)/2:(ih-oh)*{cy},scale={ww}:{wh},"
+          f"setpts=PTS/{speed},{look},fps=30,setsar=1[a];"
+          f"color=c=0xF3EEE3:s={RW}x{RH}:r=30[bg];[bg][a]overlay={WIN[0]}:{WIN[1]}:shortest=1[c];"
+          f"[c][1:v]overlay=0:0,fade=t=in:st=0:d=0.3,format=yuv420p[v]")
+    cmd = ["ffmpeg", "-v", "error", "-y", *trim, "-i", video, "-i", f"{tmp}/f.png",
+           "-filter_complex", fc, "-map", "[v]", "-an",
+           "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+    subprocess.run(cmd, check=True)
+    return out
